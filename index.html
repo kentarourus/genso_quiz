@@ -88,6 +88,16 @@
               </div>
             </div>
 
+            <div class="drawer-row" id="clueTypeRow">
+              <span class="drawer-label">切り口</span>
+              <div class="pill-group" id="clueTypeSelect">
+                <button type="button" class="is-active" data-clue="random">ランダム</button>
+                <button type="button" data-clue="property">性質・特徴</button>
+                <button type="button" data-clue="usage">用途・存在</button>
+                <button type="button" data-clue="origin">語源・歴史</button>
+              </div>
+            </div>
+
             <div class="drawer-row">
               <span class="drawer-label">回答</span>
               <div class="pill-group" id="answerMode">
@@ -166,7 +176,7 @@
             </div>
 
             <div class="prompt-feature" id="promptFeature">
-              <span class="prompt-feature-badge">元素の特徴</span>
+              <span class="prompt-feature-badge" id="promptFeatureBadge">元素の特徴</span>
               <p class="prompt-feature-text" id="promptFeatureText"></p>
             </div>
           </div>

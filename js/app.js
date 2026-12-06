@@ -1,8 +1,15 @@
-import { ELEMENTS, ELEMENT_BY_NUMBER, CATEGORY_META, STATE_META } from "../data/elements.js";
+import {
+  ELEMENTS,
+  ELEMENT_BY_NUMBER,
+  CATEGORY_META,
+  STATE_META,
+  CLUE_TYPE_META,
+} from "../data/elements.js";
 import {
   QUESTION_LABELS,
   ANSWER_LABELS,
   SCOPE_META,
+  pickClue,
   valueFor,
   isAnswerCorrect,
   resolveModes,
@@ -52,6 +59,7 @@ const savedPrefs = loadJson(STORAGE_KEYS.prefs, {});
 const state = {
   view: "quiz",
   questionMode: savedPrefs.questionMode || "feature",
+  clueType: savedPrefs.clueType || "random",
   answerMode: savedPrefs.answerMode || "name",
   inputType: savedPrefs.inputType || "choice",
   scope: savedPrefs.scope || "major",
@@ -61,6 +69,7 @@ const state = {
   deck: [],
   deckIndex: 0,
   current: null,
+  currentClue: null,
   currentChoices: [],
   currentHints: [],
   hintStep: 0,
@@ -108,6 +117,8 @@ const el = {
   closeSettingsButton: document.querySelector("#closeSettingsButton"),
 
   questionMode: document.querySelector("#questionMode"),
+  clueTypeRow: document.querySelector("#clueTypeRow"),
+  clueTypeSelect: document.querySelector("#clueTypeSelect"),
   answerMode: document.querySelector("#answerMode"),
   inputType: document.querySelector("#inputType"),
   scopeSelect: document.querySelector("#scopeSelect"),
@@ -127,6 +138,7 @@ const el = {
   promptTileCaption: document.querySelector("#promptTileCaption"),
   promptTileValue: document.querySelector("#promptTileValue"),
   promptFeature: document.querySelector("#promptFeature"),
+  promptFeatureBadge: document.querySelector("#promptFeatureBadge"),
   promptFeatureText: document.querySelector("#promptFeatureText"),
   hintsBox: document.querySelector("#hintsBox"),
 
@@ -173,6 +185,7 @@ const el = {
 function savePrefs() {
   saveJson(STORAGE_KEYS.prefs, {
     questionMode: state.questionMode,
+    clueType: state.clueType,
     answerMode: state.answerMode,
     inputType: state.inputType,
     scope: state.scope,
@@ -264,6 +277,10 @@ function syncControlStates() {
   el.questionMode.querySelectorAll("button").forEach((btn) => {
     btn.classList.toggle("is-active", btn.dataset.mode === state.questionMode);
   });
+  el.clueTypeRow.hidden = state.questionMode !== "feature";
+  el.clueTypeSelect.querySelectorAll("button").forEach((btn) => {
+    btn.classList.toggle("is-active", btn.dataset.clue === state.clueType);
+  });
   el.answerMode.querySelectorAll("button").forEach((btn) => {
     btn.classList.toggle("is-active", btn.dataset.mode === state.answerMode);
   });
@@ -282,7 +299,12 @@ function syncControlStates() {
   el.setSize.value = String(state.setSize);
   el.autoAdvanceToggle.checked = state.autoAdvance;
 
-  const qShort = state.questionMode === "feature" ? "特徴" : QUESTION_LABELS[state.questionMode];
+  const qShort =
+    state.questionMode === "feature"
+      ? state.clueType === "random"
+        ? "特徴"
+        : `特徴(${CLUE_TYPE_META[state.clueType]?.short ?? "特徴"})`
+      : QUESTION_LABELS[state.questionMode];
   const aShort = ANSWER_LABELS[state.answerMode];
   const typeShort = state.inputType === "choice" ? "4択" : "記述";
   const scopeShort = SCOPE_META[state.scope]?.label || "";
@@ -362,9 +384,10 @@ function renderCurrentQuestion() {
   }
 
   state.current = current;
+  state.currentClue = pickClue(current, state.clueType);
   state.answered = false;
   state.hintStep = 0;
-  state.currentHints = getProgressiveHints(current, state.questionMode, state.answerMode);
+  state.currentHints = getProgressiveHints(current, state.questionMode, state.answerMode, state.currentClue);
 
   el.questionMeta.textContent = `${QUESTION_LABELS[state.questionMode]}から${ANSWER_LABELS[state.answerMode]}を答える`;
 
@@ -372,7 +395,9 @@ function renderCurrentQuestion() {
   if (state.questionMode === "feature") {
     el.promptTile.hidden = true;
     el.promptFeature.hidden = false;
-    el.promptFeatureText.textContent = current.clues[0];
+    const clueLabel = CLUE_TYPE_META[state.currentClue.type]?.label ?? "元素の特徴";
+    el.promptFeatureBadge.textContent = `特徴・${clueLabel}`;
+    el.promptFeatureText.textContent = state.currentClue.text;
   } else {
     el.promptFeature.hidden = true;
     el.promptTile.hidden = false;
@@ -456,10 +481,11 @@ function renderChoices() {
 function renderMiniProfile(element) {
   const catMeta = CATEGORY_META[element.category];
   const stateLabel = STATE_META[element.state];
-  const clueToShow =
-    state.questionMode === "feature" && element.clues[1]
-      ? element.clues[1]
+  const altClue =
+    state.questionMode === "feature"
+      ? element.clues.find((c) => c.text !== state.currentClue?.text) || element.clues[0]
       : element.clues[0];
+  const clueTag = CLUE_TYPE_META[altClue.type]?.short ?? "特徴";
 
   el.miniProfile.innerHTML = `
     <div class="mini-tile cat-${escapeHtml(element.category)}">
@@ -477,7 +503,7 @@ function renderMiniProfile(element) {
         <span class="tag-pill">${escapeHtml(formatPeriodGroup(element))}</span>
         <span class="tag-pill">常温: ${escapeHtml(stateLabel)}</span>
       </div>
-      <p class="mini-clue">${escapeHtml(clueToShow)}</p>
+      <p class="mini-clue"><span class="clue-type-tag">${escapeHtml(clueTag)}</span> ${escapeHtml(altClue.text)}</p>
     </div>
   `;
 }
@@ -615,7 +641,7 @@ function finishSet() {
             <strong>${escapeHtml(item.name)}</strong>
             <span class="mini-info-en">${escapeHtml(item.en)}</span>
           </div>
-          <p>${escapeHtml(item.clues[0])}</p>
+          <p>${escapeHtml(item.clues[0].text)}</p>
         </li>
       `,
       )
@@ -632,7 +658,7 @@ function finishSet() {
 function addHistory(element, wasCorrect, skipped) {
   const qText =
     state.questionMode === "feature"
-      ? `${element.clues[0].slice(0, 26)}…`
+      ? `${(state.currentClue?.text ?? element.clues[0].text).slice(0, 26)}…`
       : valueFor(element, state.questionMode);
   const aText = `${element.number} ${element.symbol} ${element.name}`;
 
@@ -731,7 +757,7 @@ function elementMatchesFilter(element) {
     element.kana,
     element.en,
     ...element.aliases,
-    ...element.clues,
+    ...element.clues.map((c) => c.text),
     CATEGORY_META[element.category]?.label || "",
     STATE_META[element.state] || "",
   ]
@@ -816,7 +842,12 @@ function renderElementDetail(elementNumber) {
           <span class="tag-pill">成績: 正解 ${prog.correct} / 不正解 ${prog.wrong}</span>
         </div>
         <ul class="detail-clues">
-          ${element.clues.map((clue) => `<li>${escapeHtml(clue)}</li>`).join("")}
+          ${element.clues
+            .map(
+              (clue) =>
+                `<li><span class="clue-type-tag">${escapeHtml(CLUE_TYPE_META[clue.type]?.short ?? "特徴")}</span><span>${escapeHtml(clue.text)}</span></li>`,
+            )
+            .join("")}
         </ul>
       </div>
     </div>
@@ -890,6 +921,15 @@ el.questionMode.addEventListener("click", (event) => {
   const resolved = resolveModes(btn.dataset.mode, state.answerMode, "questionMode");
   state.questionMode = resolved.questionMode;
   state.answerMode = resolved.answerMode;
+  savePrefs();
+  syncControlStates();
+  prepareDeck({ startImmediately: false });
+});
+
+el.clueTypeSelect.addEventListener("click", (event) => {
+  const btn = event.target.closest("button");
+  if (!btn) return;
+  state.clueType = btn.dataset.clue;
   savePrefs();
   syncControlStates();
   prepareDeck({ startImmediately: false });

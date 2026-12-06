@@ -1,4 +1,6 @@
-import { ELEMENTS, CATEGORY_META, STATE_META } from "../data/elements.js";
+import { ELEMENTS, CATEGORY_META, STATE_META, CLUE_TYPE_META } from "../data/elements.js";
+
+export { CLUE_TYPE_META };
 
 export const QUESTION_LABELS = {
   number: "原子番号",
@@ -21,8 +23,22 @@ export const SCOPE_META = {
   weak: { label: "苦手復習", desc: "間違えた元素のみ" },
 };
 
-export function valueFor(element, mode) {
-  if (mode === "feature") return element.clues[0];
+export function pickClue(element, clueType = "random", rng = Math.random) {
+  if (!element.clues || element.clues.length === 0) {
+    return { type: "property", text: "" };
+  }
+  if (clueType && clueType !== "random") {
+    const matched = element.clues.find((c) => c.type === clueType);
+    if (matched) return matched;
+  }
+  const index = Math.floor(rng() * element.clues.length);
+  return element.clues[index];
+}
+
+export function valueFor(element, mode, activeClue = null) {
+  if (mode === "feature") {
+    return activeClue ? activeClue.text : element.clues[0].text;
+  }
   return String(element[mode]);
 }
 
@@ -148,7 +164,7 @@ export function formatPeriodGroup(element) {
   return `第${element.period}周期・${element.group}族`;
 }
 
-export function getProgressiveHints(element, questionMode, answerMode) {
+export function getProgressiveHints(element, questionMode, answerMode, activeClue = null) {
   const categoryLabel = CATEGORY_META[element.category]?.label ?? element.category;
   const stateLabel = STATE_META[element.state] ?? element.state;
   const positionText = `${categoryLabel} / ${formatPeriodGroup(element)} / 常温: ${stateLabel}`;
@@ -166,15 +182,18 @@ export function getProgressiveHints(element, questionMode, answerMode) {
 
   if (questionMode === "feature") {
     const hints = [`分類・位置: ${positionText}`];
-    if (element.clues[1]) {
-      hints.push(`別の特徴: ${element.clues[1]}`);
+    const shownText = activeClue?.text ?? element.clues[0]?.text;
+    const otherClues = element.clues.filter((c) => c.text !== shownText);
+    for (const clue of otherClues) {
+      const label = CLUE_TYPE_META[clue.type]?.label ?? "別の特徴";
+      hints.push(`${label}: ${clue.text}`);
     }
     hints.push(answerShapeHint);
     return hints;
   }
 
   return [
-    `特徴: ${element.clues[0]}`,
+    `特徴: ${element.clues[0].text}`,
     `分類・位置: ${positionText}`,
     answerShapeHint,
   ];
