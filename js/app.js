@@ -101,11 +101,17 @@ const el = {
   timer: document.querySelector("#timer"),
   startSetButton: document.querySelector("#startSetButton"),
 
+  settingsToggleButton: document.querySelector("#settingsToggleButton"),
+  settingsSummary: document.querySelector("#settingsSummary"),
+  settingsChevron: document.querySelector("#settingsChevron"),
+  settingsDrawer: document.querySelector("#settingsDrawer"),
+  closeSettingsButton: document.querySelector("#closeSettingsButton"),
+
   questionMode: document.querySelector("#questionMode"),
   answerMode: document.querySelector("#answerMode"),
   inputType: document.querySelector("#inputType"),
   scopeSelect: document.querySelector("#scopeSelect"),
-  weakScopeButton: document.querySelector("#weakScopeButton"),
+  weakScopeOption: document.querySelector("#weakScopeOption"),
   setSize: document.querySelector("#setSize"),
   autoAdvanceToggle: document.querySelector("#autoAdvanceToggle"),
 
@@ -244,6 +250,12 @@ function getActivePool() {
   return getScopeElements(state.scope, weakNumbers);
 }
 
+function setSettingsOpen(open) {
+  el.settingsDrawer.hidden = !open;
+  el.settingsToggleButton.setAttribute("aria-expanded", String(open));
+  el.settingsChevron.textContent = open ? "▴" : "▾";
+}
+
 function syncControlStates() {
   const resolved = resolveModes(state.questionMode, state.answerMode);
   state.questionMode = resolved.questionMode;
@@ -258,17 +270,24 @@ function syncControlStates() {
   el.inputType.querySelectorAll("button").forEach((btn) => {
     btn.classList.toggle("is-active", btn.dataset.type === state.inputType);
   });
-  el.scopeSelect.querySelectorAll("button").forEach((btn) => {
-    btn.classList.toggle("is-active", btn.dataset.scope === state.scope);
-  });
-  el.setSize.querySelectorAll("button").forEach((btn) => {
-    btn.classList.toggle("is-active", String(btn.dataset.size) === String(state.setSize));
-  });
-  el.autoAdvanceToggle.checked = state.autoAdvance;
 
   const weakCount = getWeakNumbers().length;
-  el.weakScopeButton.textContent = `苦手 (${weakCount})`;
-  el.weakScopeButton.disabled = weakCount === 0;
+  el.weakScopeOption.textContent = `苦手復習 (${weakCount})`;
+  el.weakScopeOption.disabled = weakCount === 0;
+  if (state.scope === "weak" && weakCount === 0) {
+    state.scope = "major";
+  }
+
+  el.scopeSelect.value = state.scope;
+  el.setSize.value = String(state.setSize);
+  el.autoAdvanceToggle.checked = state.autoAdvance;
+
+  const qShort = state.questionMode === "feature" ? "特徴" : QUESTION_LABELS[state.questionMode];
+  const aShort = ANSWER_LABELS[state.answerMode];
+  const typeShort = state.inputType === "choice" ? "4択" : "記述";
+  const scopeShort = SCOPE_META[state.scope]?.label || "";
+  const sizeShort = state.setSize === "all" ? "全問" : `${state.setSize}問`;
+  el.settingsSummary.textContent = `${qShort} → ${aShort}・${typeShort}・${scopeShort}・${sizeShort}`;
 }
 
 function updateStatsUI() {
@@ -312,11 +331,12 @@ function prepareDeck({ startImmediately = false, customPool = null } = {}) {
   state.setStartedAt = startImmediately ? Date.now() : null;
 
   el.timer.textContent = "00:00";
-  el.startSetButton.textContent = startImmediately ? "セットやり直し" : "セット開始";
+  el.startSetButton.textContent = startImmediately ? "やり直し" : "開始";
   el.resultCard.hidden = true;
   el.questionCard.hidden = false;
 
   if (startImmediately) {
+    setSettingsOpen(false);
     state.timerId = window.setInterval(updateTimerUI, 250);
   }
 
@@ -325,10 +345,11 @@ function prepareDeck({ startImmediately = false, customPool = null } = {}) {
 
 function ensureSetStarted() {
   if (state.setActive) return;
+  setSettingsOpen(false);
   state.setActive = true;
   state.setStartedAt = Date.now();
   el.timer.textContent = "00:00";
-  el.startSetButton.textContent = "セットやり直し";
+  el.startSetButton.textContent = "やり直し";
   state.timerId = window.setInterval(updateTimerUI, 250);
 }
 
@@ -568,7 +589,7 @@ function finishSet() {
   // リザルトカード表示
   el.questionCard.hidden = true;
   el.resultCard.hidden = false;
-  el.startSetButton.textContent = "セット開始";
+  el.startSetButton.textContent = "開始";
 
   el.resultTitle.textContent =
     accuracy === 100
@@ -855,6 +876,14 @@ el.themeToggleButton.addEventListener("click", () => {
   applyTheme(current === "dark" ? "light" : "dark");
 });
 
+el.settingsToggleButton.addEventListener("click", () => {
+  setSettingsOpen(el.settingsDrawer.hidden);
+});
+
+el.closeSettingsButton.addEventListener("click", () => {
+  setSettingsOpen(false);
+});
+
 el.questionMode.addEventListener("click", (event) => {
   const btn = event.target.closest("button");
   if (!btn) return;
@@ -886,19 +915,15 @@ el.inputType.addEventListener("click", (event) => {
   prepareDeck({ startImmediately: false });
 });
 
-el.scopeSelect.addEventListener("click", (event) => {
-  const btn = event.target.closest("button");
-  if (!btn || btn.disabled) return;
-  state.scope = btn.dataset.scope;
+el.scopeSelect.addEventListener("change", () => {
+  state.scope = el.scopeSelect.value;
   savePrefs();
   syncControlStates();
   prepareDeck({ startImmediately: false });
 });
 
-el.setSize.addEventListener("click", (event) => {
-  const btn = event.target.closest("button");
-  if (!btn) return;
-  state.setSize = btn.dataset.size === "all" ? "all" : Number(btn.dataset.size);
+el.setSize.addEventListener("change", () => {
+  state.setSize = el.setSize.value === "all" ? "all" : Number(el.setSize.value);
   savePrefs();
   syncControlStates();
   prepareDeck({ startImmediately: false });
@@ -1033,7 +1058,13 @@ document.addEventListener("keydown", (event) => {
   if (state.view !== "quiz") return;
   if (event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
 
-  const isTypingFocus = document.activeElement === el.answerInput;
+  if (event.key === "Escape" && !el.settingsDrawer.hidden) {
+    setSettingsOpen(false);
+    return;
+  }
+
+  const activeTag = document.activeElement?.tagName;
+  const isFormControlFocus = activeTag === "INPUT" || activeTag === "SELECT" || activeTag === "TEXTAREA";
 
   if (event.key === "Enter" && state.answered && !el.questionCard.hidden) {
     event.preventDefault();
@@ -1041,7 +1072,7 @@ document.addEventListener("keydown", (event) => {
     return;
   }
 
-  if (isTypingFocus) return;
+  if (isFormControlFocus) return;
 
   if ((event.key === "h" || event.key === "H") && !state.answered && !el.questionCard.hidden) {
     event.preventDefault();
