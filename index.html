@@ -1,105 +1,311 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>元素クイズ</title>
+    <meta
+      name="description"
+      content="全118元素に対応した元素クイズ。原子番号・元素記号・元素名に加えて、元素の特徴から出題するモードや4択・記述切替、インタラクティブ周期表図鑑を搭載。"
+    />
+    <title>元素クイズ | 全118元素・特徴クイズ＆周期表</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <main class="app-shell">
-      <section class="quiz-panel" aria-labelledby="app-title">
-        <header class="topbar">
-          <div class="title-block">
-            <h1 id="app-title">元素クイズ</h1>
-            <p>原子番号・元素記号・元素名を切り替えて練習できます。</p>
-          </div>
-          <div class="stats">
-            <div>
-              <span class="stat-label">正解</span>
-              <strong><span id="correctCount">0</span>/<span id="totalCount">0</span></strong>
-            </div>
-            <div>
-              <span class="stat-label">時間</span>
-              <strong id="timer">00:00</strong>
-            </div>
-          </div>
-        </header>
+    <div class="page-bg" aria-hidden="true"></div>
 
-        <section class="set-panel" aria-label="セット設定">
-          <div class="control-group">
-            <span class="control-label">セット数</span>
-            <div class="segmented compact" id="setSize">
-              <button type="button" data-size="5">5問</button>
-              <button type="button" class="is-active" data-size="10">10問</button>
-              <button type="button" data-size="20">20問</button>
-              <button type="button" data-size="50">50問</button>
-            </div>
+    <header class="site-header">
+      <div class="site-header-inner">
+        <div class="brand">
+          <div class="brand-tile" aria-hidden="true">
+            <span class="brand-num">118</span>
+            <span class="brand-sym">El</span>
           </div>
-          <button type="button" class="primary-action" id="startSetButton">セット開始</button>
+          <div class="brand-text">
+            <h1>元素クイズ</h1>
+            <p>原子番号・記号・元素名・特徴から全118元素を楽しく攻略</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <nav class="view-tabs" aria-label="表示切替">
+            <button type="button" class="view-tab is-active" data-view="quiz">クイズ</button>
+            <button type="button" class="view-tab" data-view="table">周期表・図鑑</button>
+          </nav>
+          <button
+            type="button"
+            class="icon-btn"
+            id="themeToggleButton"
+            aria-label="テーマを切り替え"
+            title="ライト / ダーク切替"
+          >
+            <span id="themeIcon" aria-hidden="true">🌙</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- クイズ画面 -->
+    <main class="app-shell" id="quizView">
+      <section class="quiz-column" aria-label="クイズエリア">
+        <!-- ステータスバー -->
+        <section class="stats-bar" aria-label="現在の成績">
+          <div class="stat-card">
+            <span class="stat-label">正解</span>
+            <strong class="stat-value"><span id="correctCount">0</span><span class="stat-sub">/<span id="totalCount">0</span></span></strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">連続正解</span>
+            <strong class="stat-value" id="streakCount">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">時間</span>
+            <strong class="stat-value tabular" id="timer">00:00</strong>
+          </div>
+          <div class="stat-card stat-action">
+            <button type="button" class="primary-action" id="startSetButton">セット開始</button>
+          </div>
         </section>
 
-        <section class="controls" aria-label="クイズ設定">
-          <div class="control-group">
-            <span class="control-label">問題</span>
-            <div class="segmented" id="questionMode">
-              <button type="button" class="is-active" data-mode="number">原子番号</button>
-              <button type="button" data-mode="symbol">元素記号</button>
-              <button type="button" data-mode="name">元素名</button>
+        <!-- 設定パネル -->
+        <section class="panel settings-panel" aria-label="クイズ設定">
+          <div class="settings-grid">
+            <div class="control-group control-span-2">
+              <span class="control-label">問題（出題形式）</span>
+              <div class="segmented cols-4" id="questionMode">
+                <button type="button" class="is-active" data-mode="feature">
+                  特徴から <span class="badge-new">NEW</span>
+                </button>
+                <button type="button" data-mode="number">原子番号</button>
+                <button type="button" data-mode="symbol">元素記号</button>
+                <button type="button" data-mode="name">元素名</button>
+              </div>
             </div>
-          </div>
 
-          <div class="control-group">
-            <span class="control-label">回答</span>
-            <div class="segmented" id="answerMode">
-              <button type="button" data-mode="number">原子番号</button>
-              <button type="button" class="is-active" data-mode="symbol">元素記号</button>
-              <button type="button" data-mode="name">元素名</button>
+            <div class="control-group">
+              <span class="control-label">回答（答えるもの）</span>
+              <div class="segmented cols-3" id="answerMode">
+                <button type="button" data-mode="number">原子番号</button>
+                <button type="button" data-mode="symbol">元素記号</button>
+                <button type="button" class="is-active" data-mode="name">元素名</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <span class="control-label">解答方式</span>
+              <div class="segmented cols-2" id="inputType">
+                <button type="button" class="is-active" data-type="choice">4択</button>
+                <button type="button" data-type="typing">記述（入力）</button>
+              </div>
+            </div>
+
+            <div class="control-group control-span-2">
+              <span class="control-label">出題範囲</span>
+              <div class="segmented cols-5" id="scopeSelect">
+                <button type="button" data-scope="basic20">基本 20</button>
+                <button type="button" data-scope="standard36">標準 36</button>
+                <button type="button" class="is-active" data-scope="major">主要元素</button>
+                <button type="button" data-scope="all">全 118</button>
+                <button type="button" data-scope="weak" id="weakScopeButton">苦手 (0)</button>
+              </div>
+            </div>
+
+            <div class="control-group control-span-2 settings-bottom-row">
+              <div class="set-size-wrap">
+                <span class="control-label">セット数</span>
+                <div class="segmented cols-5 compact" id="setSize">
+                  <button type="button" data-size="5">5問</button>
+                  <button type="button" class="is-active" data-size="10">10問</button>
+                  <button type="button" data-size="20">20問</button>
+                  <button type="button" data-size="50">50問</button>
+                  <button type="button" data-size="all">全問</button>
+                </div>
+              </div>
+              <label class="toggle-inline">
+                <input type="checkbox" id="autoAdvanceToggle" checked />
+                <span>正解時に自動で次へ</span>
+              </label>
             </div>
           </div>
         </section>
 
-        <section class="question-card">
+        <!-- 問題カード -->
+        <section class="panel question-card" id="questionCard" aria-live="polite">
           <div class="question-head">
-            <div>
-              <div class="question-meta" id="questionMeta">原子番号から元素記号を答える</div>
-              <div class="progress" id="progressText">セット未開始</div>
+            <div class="question-head-meta">
+              <div class="question-meta" id="questionMeta">元素の特徴から元素名を答える</div>
+              <div class="progress-text" id="progressText">1 / 10 問目（プレビュー）</div>
             </div>
-            <button type="button" id="skipButton">次へ</button>
+            <div class="question-head-actions">
+              <button type="button" class="ghost-btn" id="hintButton" title="ヒントを見る (H)">
+                ヒント <span id="hintCounter"></span>
+              </button>
+              <button type="button" class="ghost-btn" id="skipButton">スキップ</button>
+            </div>
           </div>
-          <div class="question-value" id="questionValue">1</div>
-          <form id="answerForm" class="answer-form" autocomplete="off">
-            <label for="answerInput" id="answerLabel">元素記号を入力</label>
+
+          <div class="progress-track" aria-hidden="true">
+            <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+          </div>
+
+          <!-- 通常問題 / 特徴問題 表示領域 -->
+          <div class="prompt-stage" id="promptStage">
+            <div class="prompt-tile" id="promptTile" hidden>
+              <span class="prompt-tile-caption" id="promptTileCaption">原子番号</span>
+              <span class="prompt-tile-value" id="promptTileValue">1</span>
+            </div>
+
+            <div class="prompt-feature" id="promptFeature">
+              <span class="prompt-feature-badge">元素の特徴</span>
+              <p class="prompt-feature-text" id="promptFeatureText"></p>
+            </div>
+          </div>
+
+          <!-- 段階的ヒントリスト -->
+          <ul class="hints-box" id="hintsBox" hidden></ul>
+
+          <!-- 4択回答UI -->
+          <div class="choices-grid" id="choicesGrid" role="group" aria-label="選択肢"></div>
+
+          <!-- 記述回答UI -->
+          <form id="answerForm" class="answer-form" autocomplete="off" hidden>
+            <label for="answerInput" id="answerLabel">元素名を入力</label>
             <div class="answer-row">
-              <input id="answerInput" name="answer" type="text" inputmode="text" autofocus />
-              <button type="submit">判定</button>
+              <input
+                id="answerInput"
+                name="answer"
+                type="text"
+                inputmode="text"
+                placeholder="回答を入力して Enter"
+              />
+              <button type="submit" class="primary-action" id="submitAnswerButton">判定</button>
             </div>
           </form>
-          <div class="feedback" id="feedback" aria-live="polite"></div>
+
+          <!-- フィードバック＆ミニ解説 -->
+          <div class="feedback-card" id="feedbackCard" hidden>
+            <div class="feedback-header">
+              <strong class="feedback-status" id="feedbackStatus"></strong>
+              <button type="button" class="primary-action next-btn" id="nextQuestionButton">
+                次の問題へ (Enter)
+              </button>
+            </div>
+            <div class="mini-profile" id="miniProfile"></div>
+          </div>
         </section>
 
-        <footer class="actions">
-          <button type="button" id="hintButton">ヒント</button>
-          <button type="button" id="resetButton">成績リセット</button>
+        <!-- セット完了リザルトカード -->
+        <section class="panel result-card" id="resultCard" hidden aria-labelledby="resultTitle">
+          <div class="result-header">
+            <span class="result-badge">SET COMPLETE</span>
+            <h2 id="resultTitle">セット完了！</h2>
+            <p id="resultSubtitle"></p>
+          </div>
+          <div class="result-metrics">
+            <div class="result-metric">
+              <span>正解数</span>
+              <strong id="resultScore">0 / 10</strong>
+            </div>
+            <div class="result-metric">
+              <span>正答率</span>
+              <strong id="resultAccuracy">0%</strong>
+            </div>
+            <div class="result-metric">
+              <span>所要時間</span>
+              <strong id="resultTime" class="tabular">00:00</strong>
+            </div>
+            <div class="result-metric">
+              <span>最大連続正解</span>
+              <strong id="resultBestStreak">0</strong>
+            </div>
+          </div>
+
+          <div class="result-actions">
+            <button type="button" class="primary-action" id="retrySetButton">同じ設定でもう一度</button>
+            <button type="button" class="secondary-action" id="reviewMissedButton" hidden>
+              間違えた問題だけ復習する
+            </button>
+          </div>
+
+          <div class="result-missed-section" id="resultMissedSection" hidden>
+            <h3>今回間違えた・スキップした元素</h3>
+            <ul class="missed-list" id="resultMissedList"></ul>
+          </div>
+        </section>
+
+        <footer class="quiz-footer">
+          <div class="shortcut-hints">
+            ショートカット: <kbd>1</kbd>〜<kbd>4</kbd> 選択 / <kbd>H</kbd> ヒント / <kbd>Enter</kbd> 次へ
+          </div>
+          <button type="button" class="text-danger-btn" id="resetSessionButton">現在の成績をリセット</button>
         </footer>
       </section>
 
-      <aside class="side-panel">
-        <section aria-labelledby="records-title">
+      <!-- サイドパネル -->
+      <aside class="side-column" aria-label="学習データと履歴">
+        <section class="panel side-section">
+          <div class="side-heading">
+            <h2>習得状況</h2>
+            <button type="button" class="ghost-btn small" id="resetProgressButton">初期化</button>
+          </div>
+          <div class="mastery-summary">
+            <div class="mastery-bar-wrap">
+              <div class="mastery-label-row">
+                <span>正解した元素</span>
+                <strong><span id="masteredCount">0</span> / 118</strong>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill mastery" id="masteryFill" style="width: 0%"></div>
+              </div>
+            </div>
+            <div class="weak-row">
+              <span>苦手リスト</span>
+              <div>
+                <strong id="weakCountSide">0</strong> 元素
+                <button type="button" class="link-btn" id="practiceWeakQuickButton" hidden>今すぐ復習</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel side-section" aria-labelledby="records-title">
           <div class="side-heading">
             <h2 id="records-title">セット記録</h2>
-            <button type="button" id="clearRecordsButton">消去</button>
+            <button type="button" class="ghost-btn small" id="clearRecordsButton">消去</button>
           </div>
           <ol id="recordsList" class="record-list"></ol>
         </section>
 
-        <section aria-labelledby="history-title">
-          <h2 id="history-title">最近の問題</h2>
+        <section class="panel side-section" aria-labelledby="history-title">
+          <div class="side-heading">
+            <h2 id="history-title">最近の問題</h2>
+          </div>
           <ol id="historyList" class="history-list"></ol>
         </section>
       </aside>
     </main>
 
-    <script src="app.js"></script>
+    <!-- 周期表・元素図鑑画面 -->
+    <main class="table-shell" id="tableView" hidden>
+      <section class="panel table-toolbar">
+        <div class="table-search-row">
+          <input
+            type="search"
+            id="tableSearchInput"
+            placeholder="元素名・記号・番号・特徴（例: 花火、半導体、液体、磁石）で検索..."
+            aria-label="元素を検索"
+          />
+          <span class="search-count" id="tableMatchCount">118 元素</span>
+        </div>
+        <div class="category-filters" id="categoryFilters" aria-label="分類フィルター"></div>
+      </section>
+
+      <section class="panel element-detail-card" id="elementDetailCard" aria-live="polite"></section>
+
+      <section class="panel periodic-table-wrap" aria-label="周期表">
+        <div class="periodic-grid" id="periodicGrid"></div>
+      </section>
+    </main>
+
+    <script type="module" src="js/app.js"></script>
   </body>
 </html>
